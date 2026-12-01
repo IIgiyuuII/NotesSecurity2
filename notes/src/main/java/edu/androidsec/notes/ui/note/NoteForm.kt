@@ -91,6 +91,11 @@ class NoteForm {
         tagsError = null
     }
 
+    /** Сбрасывает ошибку текста: например, после программной подстановки допустимого шаблона. */
+    fun clearBodyError() {
+        bodyError = null
+    }
+
     /** Показывает ошибки, найденные при сохранении (репозиторий отказал). */
     fun showErrors(errors: List<NoteError>) {
         titleError = errors.firstOrNull { it.field == NoteField.TITLE }

@@ -60,7 +60,14 @@ fun NoteScreen(noteId: Long, onBack: () -> Unit) {
     val context = LocalContext.current
     val container = context.appContainer
     val viewModel: NoteViewModel = viewModel(key = "note-$noteId") {
-        NoteViewModel(noteId, container.notesRepository, container.photoStore, container.reminderScheduler, container.noteDeleter)
+        NoteViewModel(
+            noteId = noteId,
+            repository = container.notesRepository,
+            photoStore = container.photoStore,
+            reminderScheduler = container.reminderScheduler,
+            deleter = container.noteDeleter,
+            templateStore = container.noteTemplateStore,
+        )
     }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 

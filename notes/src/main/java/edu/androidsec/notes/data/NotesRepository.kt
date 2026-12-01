@@ -1,5 +1,6 @@
 package edu.androidsec.notes.data
 
+import edu.androidsec.notes.crypto.FieldCipher
 import edu.androidsec.notes.data.db.NoteDao
 import edu.androidsec.notes.data.db.SearchQuery
 import edu.androidsec.notes.data.db.toDomain
@@ -21,7 +22,8 @@ interface NotesRepository {
 
     /**
      * Поиск по заголовку и тексту; `%`, `_` и `\` в [query] ищутся буквально.
-     * Пустая строка возвращает все заметки. Список обновляется при изменении базы.
+     * Пустая строка возвращает все обычные заметки. Секретные заметки в поиск не попадают:
+     * их поля хранятся в шифротексте. Список обновляется при изменении базы.
      */
     fun search(query: String, sort: SearchSort): Flow<List<Note>>
 
@@ -52,10 +54,13 @@ interface NotesRepository {
     suspend fun purgeDeletedBefore(cutoffMillis: Long): List<String>
 }
 
-class RoomNotesRepository(private val dao: NoteDao) : NotesRepository {
+class RoomNotesRepository(
+    private val dao: NoteDao,
+    private val cipher: FieldCipher,
+) : NotesRepository {
 
     override fun observeAll(): Flow<List<Note>> =
-        dao.observeAll().map { list -> list.map { it.toDomain() } }
+        dao.observeAll().map { list -> list.map { it.toDomain(cipher) } }
 
     override fun search(query: String, sort: SearchSort): Flow<List<Note>> {
         val pattern = SearchQuery.likePattern(query)
@@ -66,10 +71,10 @@ class RoomNotesRepository(private val dao: NoteDao) : NotesRepository {
             SearchSort.UPDATED_NEWEST -> dao.searchNewestFirst(pattern)
             SearchSort.UPDATED_OLDEST -> dao.searchOldestFirst(pattern)
         }
-        return source.map { list -> list.map { it.toDomain() } }
+        return source.map { list -> list.map { it.toDomain(cipher) } }
     }
 
-    override suspend fun get(id: Long): Note? = dao.getById(id)?.toDomain()
+    override suspend fun get(id: Long): Note? = dao.getById(id)?.toDomain(cipher)
 
     override suspend fun save(note: Note): Long {
         // Те же правила, что и в полях ввода, но проверяются ещё раз здесь: экран можно обойти
@@ -77,8 +82,11 @@ class RoomNotesRepository(private val dao: NoteDao) : NotesRepository {
         val errors = NoteValidator.validate(note.title, note.body, note.tags)
         if (errors.isNotEmpty()) throw InvalidNoteException(errors)
 
+        // Секретная заметка шифруется здесь, перед записью: экран работает с открытым текстом,
+        // а в базе открытых title/body/tags у неё не остаётся. Смена обычной заметки на
+        // секретную идёт тем же путём; снятие признака возвращает открытые поля.
         val stamped = note.copy(updatedAt = System.currentTimeMillis())
-        val rowId = dao.upsert(stamped.toEntity())
+        val rowId = dao.upsert(stamped.toEntity(cipher))
         return if (note.isNew) rowId else note.id
     }
 

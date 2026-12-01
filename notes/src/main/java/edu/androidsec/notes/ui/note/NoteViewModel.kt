@@ -3,11 +3,13 @@ package edu.androidsec.notes.ui.note
 import android.net.Uri
 import android.util.Log
 import androidx.annotation.StringRes
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import edu.androidsec.notes.R
 import edu.androidsec.notes.data.InvalidNoteException
 import edu.androidsec.notes.data.NotesRepository
+import edu.androidsec.notes.data.template.NoteTemplateStore
 import edu.androidsec.notes.delete.NoteDeleter
 import edu.androidsec.notes.domain.Note
 import edu.androidsec.notes.photo.PhotoStore
@@ -49,6 +51,7 @@ class NoteViewModel(
     private val photoStore: PhotoStore,
     private val reminderScheduler: ReminderScheduler,
     private val deleter: NoteDeleter,
+    private val templateStore: NoteTemplateStore,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(NoteUiState(noteId = noteId))
@@ -128,7 +131,30 @@ class NoteViewModel(
     }
 
     fun removePhoto() = _uiState.update { it.copy(photoPath = null) }
-    fun onSecretChange(value: Boolean) = _uiState.update { it.copy(isSecret = value) }
+
+    /**
+     * Переключатель «секретная».
+     *
+     * Для НОВОЙ заметки при включении подставляем личный шаблон, если текст ещё пуст:
+     * шаблон хранится в DataStore в зашифрованном виде и нужен именно для новой секретной
+     * заметки. Уже введённый текст не перезаписываем. Для существующей заметки ничего
+     * не подставляем: её содержимое — это данные пользователя.
+     */
+    fun onSecretChange(value: Boolean) {
+        _uiState.update { it.copy(isSecret = value) }
+        if (!value || !_uiState.value.isNew) return
+        viewModelScope.launch {
+            val template = runCatching { templateStore.load() }
+                .onFailure { Log.w(TAG, "Cannot load note template", it) }
+                .getOrDefault("")
+            // Пока читали DataStore, пользователь мог начать печатать или выключить
+            // секретность: не затираем введённое и не подставляем шаблон не туда.
+            if (_uiState.value.isSecret && template.isNotEmpty() && form.body.text.isEmpty()) {
+                form.body.setTextAndPlaceCursorAtEnd(template)
+                form.clearBodyError()
+            }
+        }
+    }
 
     /** Вызывается экраном, когда разрешение на уведомления уже получено. */
     fun scheduleReminder() {

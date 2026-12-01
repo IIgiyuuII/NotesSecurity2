@@ -6,8 +6,9 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import edu.androidsec.notes.crypto.FieldCipher
 
-@Database(entities = [NoteEntity::class], version = 2, exportSchema = false)
+@Database(entities = [NoteEntity::class], version = 3, exportSchema = false)
 abstract class NotesDatabase : RoomDatabase() {
 
     abstract fun noteDao(): NoteDao
@@ -32,9 +33,95 @@ abstract class NotesDatabase : RoomDatabase() {
             }
         }
 
-        fun create(context: Context): NotesDatabase =
+        /**
+         * Версия 2 → 3: заголовок, текст и теги секретных заметок переезжают в шифротекст.
+         *
+         * 1. Добавляем по паре колонок (шифротекст + IV) на каждое из трёх полей.
+         * 2. В ОДНОЙ транзакции (миграция Room и так выполняется в транзакции; своя
+         *    beginTransaction нужна, чтобы чтение и очистка шли атомарно) для каждой строки
+         *    с is_secret = 1 шифруем поля ключом из AndroidKeyStore и записываем результат,
+         *    а прежние открытые title/body/tags очищаем.
+         * 3. Строки обычных заметок не трогаем: у них открытые поля остаются как были,
+         *    а `*_enc` / `*_iv` — null.
+         *
+         * id, updated_at, photo_path, tags, deleted_at и is_secret сохраняются. Если миграция
+         * упадёт посередине, транзакция откатится целиком и база останется версии 2.
+         *
+         * PRAGMA secure_delete заставляет SQLite затирать освобождённые участки страниц:
+         * старый открытый текст не останется в файле после UPDATE.
+         */
+        fun MIGRATION_2_3(cipher: FieldCipher): Migration = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.beginTransaction()
+                try {
+                    // PRAGMA возвращает строку результата, поэтому выполняем его через query,
+                    // а не execSQL (execSQL на API 36 бросает «Queries can be performed...»).
+                    db.query("PRAGMA secure_delete = ON").use { it.moveToFirst() }
+                    db.execSQL("ALTER TABLE notes ADD COLUMN title_enc BLOB")
+                    db.execSQL("ALTER TABLE notes ADD COLUMN title_iv BLOB")
+                    db.execSQL("ALTER TABLE notes ADD COLUMN body_enc BLOB")
+                    db.execSQL("ALTER TABLE notes ADD COLUMN body_iv BLOB")
+                    db.execSQL("ALTER TABLE notes ADD COLUMN tags_enc BLOB")
+                    db.execSQL("ALTER TABLE notes ADD COLUMN tags_iv BLOB")
+
+                    val secretRows = mutableListOf<SecretRow>()
+                    db.query(
+                        "SELECT id, title, body, tags FROM notes WHERE is_secret = 1",
+                    ).use { cursor ->
+                        while (cursor.moveToNext()) {
+                            secretRows += SecretRow(
+                                id = cursor.getLong(0),
+                                title = cursor.getString(1).orEmpty(),
+                                body = cursor.getString(2).orEmpty(),
+                                tags = cursor.getString(3).orEmpty(),
+                            )
+                        }
+                    }
+                    // Курсор уже закрыт: UPDATE не конфликтует с открытым чтением.
+                    for (row in secretRows) encryptSecretRow(db, row, cipher)
+
+                    db.setTransactionSuccessful()
+                } finally {
+                    db.endTransaction()
+                }
+            }
+        }
+
+        private data class SecretRow(
+            val id: Long,
+            val title: String,
+            val body: String,
+            val tags: String,
+        )
+
+        private fun encryptSecretRow(
+            db: SupportSQLiteDatabase,
+            row: SecretRow,
+            cipher: FieldCipher,
+        ) {
+            val encryptedTitle = cipher.encrypt(FieldCipher.TITLE, row.title)
+            val encryptedBody = cipher.encrypt(FieldCipher.BODY, row.body)
+            val encryptedTags = cipher.encrypt(FieldCipher.TAGS, row.tags)
+
+            db.execSQL(
+                "UPDATE notes SET title = '', body = '', tags = '', " +
+                    "title_enc = ?, title_iv = ?, body_enc = ?, body_iv = ?, " +
+                    "tags_enc = ?, tags_iv = ? WHERE id = ?",
+                arrayOf(
+                    encryptedTitle.ciphertext,
+                    encryptedTitle.iv,
+                    encryptedBody.ciphertext,
+                    encryptedBody.iv,
+                    encryptedTags.ciphertext,
+                    encryptedTags.iv,
+                    row.id,
+                ),
+            )
+        }
+
+        fun create(context: Context, cipher: FieldCipher): NotesDatabase =
             Room.databaseBuilder(context.applicationContext, NotesDatabase::class.java, NAME)
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3(cipher))
                 .addCallback(SeedCallback)
                 .build()
     }

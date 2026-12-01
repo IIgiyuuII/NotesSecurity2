@@ -3,6 +3,7 @@ package edu.androidsec.notes.data
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import edu.androidsec.notes.crypto.KeystoreFieldCipher
 import edu.androidsec.notes.data.db.NoteDao
 import edu.androidsec.notes.data.db.NoteEntity
 import edu.androidsec.notes.data.db.NotesDatabase
@@ -24,6 +25,7 @@ import org.junit.runner.RunWith
 class NoteDeletionTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val cipher = KeystoreFieldCipher()
     private lateinit var db: NotesDatabase
     private lateinit var dao: NoteDao
     private lateinit var repo: RoomNotesRepository
@@ -32,7 +34,7 @@ class NoteDeletionTest {
     fun setUp() {
         db = Room.inMemoryDatabaseBuilder(context, NotesDatabase::class.java).build()
         dao = db.noteDao()
-        repo = RoomNotesRepository(dao)
+        repo = RoomNotesRepository(dao, cipher)
     }
 
     @After

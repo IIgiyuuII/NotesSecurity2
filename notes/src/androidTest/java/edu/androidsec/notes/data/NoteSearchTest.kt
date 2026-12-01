@@ -4,6 +4,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import edu.androidsec.notes.crypto.KeystoreFieldCipher
 import edu.androidsec.notes.data.db.NoteDao
 import edu.androidsec.notes.data.db.NoteEntity
 import edu.androidsec.notes.data.db.NotesDatabase
@@ -26,6 +27,7 @@ import org.junit.runner.RunWith
 class NoteSearchTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val cipher = KeystoreFieldCipher()
     private lateinit var db: NotesDatabase
     private lateinit var dao: NoteDao
     private lateinit var repo: RoomNotesRepository
@@ -35,7 +37,7 @@ class NoteSearchTest {
         // In-memory база: настоящие данные приложения тесты не трогают.
         db = Room.inMemoryDatabaseBuilder(context, NotesDatabase::class.java).build()
         dao = db.noteDao()
-        repo = RoomNotesRepository(dao)
+        repo = RoomNotesRepository(dao, cipher)
     }
 
     @After
@@ -162,10 +164,16 @@ class NoteSearchTest {
     }
 
     @Test
-    fun secretNote_isFoundByTitle_butNotByBody() = runBlocking {
+    fun secretNote_isExcludedFromSearch() = runBlocking {
         add("Пароль от банка", body = "hunter2", secret = true)
-        assertEquals(listOf("Пароль от банка"), found("банка"))
-        assertTrue(found("hunter2").isEmpty())
+        add("Обычная", body = "текст")
+        // Секретные заметки не участвуют в поиске ни по заголовку, ни по тексту:
+        // их поля лежат в шифротексте, и поиск не должен помогать подбирать содержимое.
+        for (sort in SearchSort.entries) {
+            assertTrue(found("банка", sort).isEmpty())
+            assertTrue(found("hunter2", sort).isEmpty())
+            assertEquals(listOf("Обычная"), found("", sort))
+        }
     }
 
     // ---------- проверка в репозитории ----------
@@ -200,10 +208,10 @@ class NoteSearchTest {
         assertEquals(listOf("kotlin", "room-2"), saved!!.tags)
     }
 
-    // ---------- миграция 1 → 2 ----------
+    // ---------- миграция 1 → 2 → 3 ----------
 
     @Test
-    fun migration_1_2_keepsExistingNotes() {
+    fun migration_1_to_3_keepsExistingNotes() {
         val name = "migration-test.db"
         context.deleteDatabase(name)
         val file = context.getDatabasePath(name)
@@ -223,7 +231,7 @@ class NoteSearchTest {
         }
 
         val migrated = Room.databaseBuilder(context, NotesDatabase::class.java, name)
-            .addMigrations(NotesDatabase.MIGRATION_1_2)
+            .addMigrations(NotesDatabase.MIGRATION_1_2, NotesDatabase.MIGRATION_2_3(cipher))
             .build()
         try {
             runBlocking {
@@ -236,6 +244,10 @@ class NoteSearchTest {
                 assertEquals("", note.tags)
                 assertFalse(note.isSecret)
                 assertNull(note.deletedAt)
+                // Обычная заметка не шифруется: открытые поля остались, шифротекста нет.
+                assertNull(note.titleEnc)
+                assertNull(note.bodyEnc)
+                assertNull(note.tagsEnc)
             }
         } finally {
             migrated.close()
