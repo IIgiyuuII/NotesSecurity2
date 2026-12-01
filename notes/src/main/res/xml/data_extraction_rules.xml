@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Резервное копирование для Android 12+ (android:dataExtractionRules).
+
+  Те же исключения, что и в backup_rules.xml:
+  - база с секретными заметками (notes.db и её WAL/SHM);
+  - DataStore с зашифрованным шаблоном;
+  - каталог фото (в нём могут быть фото секретных заметок).
+
+  Исключения действуют и для облачного бэкапа, и для переноса на новое устройство:
+  секретные данные не должны покидать устройство ни одним из этих путей.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="database" path="notes.db" />
+        <exclude domain="database" path="notes.db-wal" />
+        <exclude domain="database" path="notes.db-shm" />
+        <exclude domain="file" path="datastore" />
+        <exclude domain="file" path="photos" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="database" path="notes.db" />
+        <exclude domain="database" path="notes.db-wal" />
+        <exclude domain="database" path="notes.db-shm" />
+        <exclude domain="file" path="datastore" />
+        <exclude domain="file" path="photos" />
+    </device-transfer>
+</data-extraction-rules>

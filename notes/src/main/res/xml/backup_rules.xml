@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Резервное копирование для Android 11 и ниже (android:fullBackupContent).
+
+  База заметок содержит строки секретных заметок (шифротекст + IV), а Preferences DataStore —
+  зашифрованный шаблон. Даже зашифрованные данные не должны уезжать в облако: ключ лежит
+  в AndroidKeyStore и на другое устройство не переносится, поэтому копия бесполезна, а сам
+  факт выгрузки секретных заметок нежелателен. Исключаем:
+
+  - databases/notes.db вместе с -wal и -shm: в них лежат и обычные, и секретные заметки;
+  - files/datastore/: Preferences DataStore с зашифрованным шаблоном;
+  - files/photos/: фото не шифруются и не помечены «секретное», поэтому каталог исключён
+    целиком, иначе фото секретной заметки могло бы попасть в копию.
+
+  Ключ AndroidKeyStore в резервную копию не входит по определению.
+-->
+<full-backup-content>
+    <exclude domain="database" path="notes.db" />
+    <exclude domain="database" path="notes.db-wal" />
+    <exclude domain="database" path="notes.db-shm" />
+    <exclude domain="file" path="datastore" />
+    <exclude domain="file" path="photos" />
+</full-backup-content>
