@@ -8,6 +8,20 @@
     <string name="list_add">Новая заметка</string>
     <string name="list_delete">Удалить заметку</string>
     <string name="list_search">Поиск</string>
+    <string name="list_settings">Настройки</string>
+
+    <!-- Настройки -->
+    <string name="settings_title">Настройки</string>
+    <string name="settings_template_title">Шаблон новой секретной заметки</string>
+    <string name="settings_template_description">Этот текст автоматически подставляется в новую заметку, когда вы отмечаете её секретной. Уже введённый текст не заменяется.</string>
+    <string name="settings_template_encrypted">Шаблон хранится в Preferences DataStore в зашифрованном виде (AES-GCM, ключ в AndroidKeyStore) и исключён из резервного копирования.</string>
+    <string name="settings_template_label">Текст шаблона</string>
+    <string name="settings_template_save">Сохранить шаблон</string>
+    <string name="settings_template_clear">Очистить шаблон</string>
+    <string name="settings_template_saved">Шаблон сохранён</string>
+    <string name="settings_template_cleared">Шаблон очищен</string>
+    <string name="settings_template_failed">Не удалось сохранить шаблон</string>
+    <string name="settings_template_active">Шаблон задан: он подставится в новую секретную заметку.</string>
 
     <!-- Поиск -->
     <string name="search_title">Поиск</string>
@@ -66,7 +80,7 @@
 
     <!-- Секретные заметки -->
     <string name="note_field_secret">Секретная заметка</string>
-    <string name="note_secret_hint">Скрыта в списке, экран защищён от скриншотов</string>
+    <string name="note_secret_hint">Заголовок, текст и теги хранятся зашифрованными; экран защищён от скриншотов</string>
     <string name="note_secret_icon">Секретная заметка</string>
     <string name="note_copy_text">Копировать текст</string>
     <string name="note_copied">Текст скопирован</string>

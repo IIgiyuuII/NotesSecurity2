@@ -15,6 +15,7 @@ import edu.androidsec.notes.deeplink.IncomingNote
 import edu.androidsec.notes.ui.list.NotesListScreen
 import edu.androidsec.notes.ui.note.NoteScreen
 import edu.androidsec.notes.ui.search.SearchScreen
+import edu.androidsec.notes.ui.settings.SettingsScreen
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -51,6 +52,7 @@ fun NotesNavHost(
             NotesListScreen(
                 onOpenNote = { id -> navController.navigate(NoteRoute(id)) },
                 onOpenSearch = { navController.navigate(SearchRoute) },
+                onOpenSettings = { navController.navigate(SettingsRoute) },
             )
         }
         composable<SearchRoute> {
@@ -58,6 +60,9 @@ fun NotesNavHost(
                 onBack = { navController.popBackStack() },
                 onOpenNote = { id -> navController.navigate(NoteRoute(id)) },
             )
+        }
+        composable<SettingsRoute> {
+            SettingsScreen(onBack = { navController.popBackStack() })
         }
         composable<NoteRoute> { entry ->
             val route = entry.toRoute<NoteRoute>()

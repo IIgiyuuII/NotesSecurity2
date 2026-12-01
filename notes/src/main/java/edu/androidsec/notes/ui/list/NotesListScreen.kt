@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -55,7 +56,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 private const val UNDO_MARGIN_MILLIS = 200L
 
 @Composable
-fun NotesListScreen(onOpenNote: (Long) -> Unit, onOpenSearch: () -> Unit) {
+fun NotesListScreen(
+    onOpenNote: (Long) -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
     val container = LocalContext.current.appContainer
     val viewModel: NotesListViewModel = viewModel {
         NotesListViewModel(container.notesRepository, container.noteDeleter)
@@ -91,6 +96,7 @@ fun NotesListScreen(onOpenNote: (Long) -> Unit, onOpenSearch: () -> Unit) {
         onAdd = { onOpenNote(NoteRoute.NEW_NOTE_ID) },
         onDelete = viewModel::delete,
         onSearch = onOpenSearch,
+        onSettings = onOpenSettings,
     )
 }
 
@@ -103,6 +109,7 @@ private fun NotesListContent(
     onAdd: () -> Unit,
     onDelete: (Long) -> Unit,
     onSearch: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     Scaffold(
         topBar = {
@@ -111,6 +118,9 @@ private fun NotesListContent(
                 actions = {
                     IconButton(onClick = onSearch) {
                         Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.list_search))
+                    }
+                    IconButton(onClick = onSettings) {
+                        Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.list_settings))
                     }
                 },
             )

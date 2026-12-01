@@ -18,3 +18,7 @@ data class NoteRoute(val id: Long) {
 /** Экран поиска и сортировки; открывается из списка. */
 @Serializable
 data object SearchRoute
+
+/** Настройки приложения: личный шаблон новой секретной заметки. */
+@Serializable
+data object SettingsRoute
